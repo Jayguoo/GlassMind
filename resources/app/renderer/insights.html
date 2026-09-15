@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self';" />
+  <title>cue</title>
+  <style>
+    * { box-sizing: border-box; }
+    *, *::before, *::after { cursor: default !important; } /* arrow never changes, same as the main panel */
+    html, body { margin: 0; height: 100%; background: transparent; overflow: hidden;
+      font-family: -apple-system, 'SF Pro Text', system-ui, 'Segoe UI', sans-serif; -webkit-font-smoothing: antialiased; }
+    #bubble { position: absolute; inset: 6px; display: flex; flex-direction: column;
+      border-radius: 20px; border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(20,22,28,0.55); /* same as --glass-bg in styles.css */
+      backdrop-filter: blur(40px) saturate(180%); overflow: hidden; }
+    #head { display: flex; align-items: center; gap: 8px; padding: 10px 12px 8px 16px;
+      border-bottom: 1px solid rgba(255,255,255,0.10); -webkit-app-region: drag; cursor: move; }
+    #title { flex: 1; color: rgba(255,255,255,0.95); font-size: 13.5px; font-weight: 600; }
+    .hbtn { -webkit-app-region: no-drag; border: none; border-radius: 999px; cursor: pointer;
+      background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.85); font-size: 12px; padding: 4px 10px; }
+    .hbtn:hover { background: rgba(255,255,255,0.16); color: #fff; }
+    #list { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px;
+      -webkit-user-select: text; user-select: text; }
+    #list::-webkit-scrollbar { width: 6px; }
+    #list::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 3px; }
+    .card { border-radius: 14px; padding: 10px 12px; background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.10); animation: in 200ms ease both; }
+    .card.latest { border-color: rgba(250,204,21,0.45); background: rgba(250,204,21,0.07); }
+    @keyframes in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+    .top { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+    .type { font-size: 11px; font-weight: 600; color: #facc15; text-transform: uppercase; letter-spacing: 0.04em; }
+    .time { margin-left: auto; font-size: 10.5px; color: rgba(255,255,255,0.40); }
+    .q { font-size: 12px; color: rgba(255,255,255,0.55); font-style: italic; margin-bottom: 6px; line-height: 1.4;
+      display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    .points { margin: 0; padding-left: 16px; color: rgba(255,255,255,0.92); font-size: 13px; line-height: 1.45; }
+    .points li { margin: 2px 0; }
+    .thinking { color: rgba(255,255,255,0.40); font-size: 12px; font-style: italic; }
+    .err { color: #fca5a5; font-size: 12px; line-height: 1.4; }
+    #empty { margin: auto; color: rgba(255,255,255,0.40); font-size: 12.5px; font-style: italic; text-align: center; line-height: 1.5; padding: 0 12px; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div id="bubble">
+    <div id="head">
+      <div id="title">💡 Live Insights</div>
+      <button class="hbtn" id="close-btn" title="Close">✕</button>
+    </div>
+    <div id="list"><div id="empty">Insights appear here when the interviewer asks a question.<br>Start listening (▢) to begin.</div></div>
+  </div>
+  <script src="insights.js"></script>
+</body>
+</html>

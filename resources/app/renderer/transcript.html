@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self';" />
+  <title>cue</title>
+  <style>
+    * { box-sizing: border-box; }
+    *, *::before, *::after { cursor: default !important; } /* arrow never changes, same as the main panel */
+    html, body { margin: 0; height: 100%; background: transparent; overflow: hidden;
+      font-family: -apple-system, 'SF Pro Text', system-ui, 'Segoe UI', sans-serif; -webkit-font-smoothing: antialiased; }
+    #bubble { position: absolute; inset: 6px; display: flex; flex-direction: column;
+      border-radius: 20px; border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(20,22,28,0.55); /* same as --glass-bg in styles.css */
+      backdrop-filter: blur(40px) saturate(180%); overflow: hidden; }
+    #head { display: flex; align-items: center; gap: 8px; padding: 10px 12px 8px 16px;
+      border-bottom: 1px solid rgba(255,255,255,0.10); -webkit-app-region: drag; cursor: move; }
+    #title { flex: 1; color: rgba(255,255,255,0.95); font-size: 13.5px; font-weight: 600; }
+    #live { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,0.25); }
+    #live.on { background: #22C55E; box-shadow: 0 0 8px rgba(34,197,94,0.7); }
+    .hbtn { -webkit-app-region: no-drag; border: none; border-radius: 999px; cursor: pointer;
+      background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.85); font-size: 12px; padding: 4px 10px; }
+    .hbtn:hover { background: rgba(255,255,255,0.16); color: #fff; }
+    #list { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px;
+      -webkit-user-select: text; user-select: text; }
+    #list::-webkit-scrollbar { width: 6px; }
+    #list::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 3px; }
+    .msg { max-width: 82%; display: flex; flex-direction: column; gap: 2px; }
+    .msg.them { align-self: flex-start; }
+    .msg.you { align-self: flex-end; align-items: flex-end; }
+    .who { font-size: 10.5px; color: rgba(255,255,255,0.40); padding: 0 6px; }
+    .text { padding: 8px 12px; border-radius: 16px; font-size: 13px; line-height: 1.45; white-space: pre-wrap; word-wrap: break-word; }
+    .them .text { background: rgba(255,255,255,0.09); color: rgba(255,255,255,0.92); border-bottom-left-radius: 5px; }
+    .you .text { background: rgba(60,131,245,0.30); color: #fff; border-bottom-right-radius: 5px; }
+    .interim .text { font-style: italic; opacity: 0.65; }
+    #empty { margin: auto; color: rgba(255,255,255,0.40); font-size: 12.5px; font-style: italic; text-align: center; }
+    #jump { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); -webkit-app-region: no-drag; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div id="bubble">
+    <div id="head">
+      <span id="live"></span>
+      <div id="title">Conversation</div>
+      <button class="hbtn" id="copy-btn" title="Copy the whole conversation">Copy</button>
+      <button class="hbtn" id="close-btn" title="Close">✕</button>
+    </div>
+    <div id="list"><div id="empty">Nothing heard yet — start listening (▢) to begin.</div></div>
+    <button class="hbtn hidden" id="jump">↓ Latest</button>
+  </div>
+  <script src="transcript.js"></script>
+</body>
+</html>

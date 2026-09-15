@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:;" />
+  <title>cue</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Dedicated drag handle / top bar -->
+    <div id="toolbar" class="drag-handle">
+      <div class="drag-pill" title="Drag to move window">
+        <span class="drag-dots" aria-hidden="true"></span>
+        <span class="drag-label">Drag</span>
+      </div>
+      <button class="tb-logo" id="logo-btn" title="cue"></button>
+      <div class="tb-divider"></div>
+      <button class="tb-hide" id="hide-btn"><span class="chev"></span><span>Hide</span></button>
+      <div class="tb-divider"></div>
+      <button class="tb-stop" id="stop-btn" title="Start / stop listening"></button>
+      <div class="tb-divider"></div>
+      <button id="smart-toggle" class="smart-pill"><span class="ic"></span><span>Smart</span></button>
+      <button id="more-btn" class="more-btn" title="Settings"></button>
+    </div>
+
+    <!-- Main assistant panel -->
+    <div id="panel-wrap">
+      <div id="panel" class="glass no-drag">
+        <div id="messages"></div>
+
+        <div id="transcript-wrap" class="transcript-wrap hidden">
+          <div id="transcript-list" class="transcript-list"></div>
+        </div>
+
+        <div id="action-row">
+          <button class="act act-primary" data-mode="say"
+            title="Suggests what to say next based on the conversation">
+            <span class="ic"></span><span>What should I say?</span>
+            <span class="shortcut-hint" id="say-shortcut-hint"></span>
+          </button>
+          <span class="sep">•</span>
+          <button class="act act-secondary" data-mode="assist"
+            title="Scans your screen and conversation to decide what you need">
+            <span class="ic"></span><span>Assist</span>
+            <span class="shortcut-hint" id="assist-shortcut-hint"></span>
+          </button>
+          <span class="sep">•</span>
+          <button class="act" data-mode="followup"><span class="ic"></span><span>Follow-up</span></button>
+          <span class="sep">•</span>
+          <button class="act" data-mode="recap"><span class="ic"></span><span>Recap</span></button>
+          <span class="sep">•</span>
+          <button class="act" id="insights-btn" title="Open/close the Live Insights bubble"><span>💡 Insights</span></button>
+          <span class="sep">•</span>
+          <button class="act" id="transcript-toggle-btn" title="Open/close the conversation bubble"><span class="ic"></span><span>Transcript</span></button>
+          <span class="sep">•</span>
+          <button class="act act-clear" id="clear-transcript-btn" title="Clear transcript and start fresh"><span class="ic"></span><span>Clear</span></button>
+        </div>
+
+        <div id="composer">
+          <div id="input-area">
+            <div id="placeholder">Ask about your screen or conversation, or <span class="keycap">⌘</span><span class="keycap">⏎</span> for Assist</div>
+            <textarea id="input" rows="1" spellcheck="false"></textarea>
+          </div>
+          <div id="composer-bottom">
+            <div class="spacer"></div>
+            <button id="send-btn" title="Send"></button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings -->
+  <div id="settings-scrim" class="hidden">
+    <div id="settings" class="glass">
+      <div class="s-head">
+        <div class="s-title">Settings</div>
+        <button id="s-close" class="s-close">Done</button>
+      </div>
+
+      <!-- Tab bar -->
+      <div class="s-tabs">
+        <button class="s-tab on" data-tab="keys">🔑 Keys</button>
+        <button class="s-tab" data-tab="roles">🧠 AI Roles</button>
+        <button class="s-tab" data-tab="profile">📄 Profile</button>
+        <button class="s-tab" data-tab="prep">🎯 Interview Prep</button>
+        <button class="s-tab" data-tab="qa">💬 Q&amp;A</button>
+      </div>
+
+      <!-- Tab: Keys -->
+      <div class="s-body s-tab-pane" data-pane="keys">
+        <label class="s-label">Provider</label>
+        <div id="provider-seg">
+          <div class="s-sublabel">API key <span class="s-hint">paste a key below</span></div>
+          <div class="s-seg">
+            <button data-provider="openai">OpenAI</button>
+            <button data-provider="anthropic">Anthropic</button>
+            <button data-provider="gemini">Gemini</button>
+          </div>
+          <div class="s-sublabel">No API key <span class="s-hint">local or your signed-in account</span></div>
+          <div class="s-seg">
+            <button data-provider="ollama">Ollama</button>
+            <button data-provider="claude">Claude (your account)</button>
+            <button data-provider="codex">ChatGPT (your account)</button>
+          </div>
+        </div>
+        <div class="s-hint" id="claude-hint">Claude (your account) uses your signed-in <code>claude</code> CLI — no API key. Install Claude Code and run <code>claude</code> once to sign in. Models: <code>haiku</code> / <code>sonnet</code> / <code>opus</code>.</div>
+        <div class="s-hint" id="codex-hint">ChatGPT (your account) uses your signed-in <code>codex</code> CLI — no API key. Install with <code>npm i -g @openai/codex</code> and run <code>codex login</code>. Models: <code>gpt-5.6-luna</code> / <code>gpt-5.6-sol</code> / <code>gpt-6-astra</code>.</div>
+
+        <label class="s-label">API keys <span class="s-hint">stored locally · never sent to any server</span></label>
+        <div class="s-field"><span>OpenAI</span><input id="key-openai" type="password" placeholder="sk-..." autocomplete="off" /></div>
+        <div class="s-field"><span>Anthropic</span><input id="key-anthropic" type="password" placeholder="sk-ant-..." autocomplete="off" /></div>
+        <div class="s-field"><span>Gemini</span><input id="key-gemini" type="password" placeholder="AIza..." autocomplete="off" /></div>
+        <div class="s-field"><span>Deepgram</span><input id="key-deepgram" type="password" placeholder="dg-..." autocomplete="off" /></div>
+
+        <label class="s-label">Ollama <span class="s-hint">no key needed · run <code>ollama serve</code> · <code>:cloud</code> models need <code>ollama signin</code></span></label>
+        <div class="s-field"><span>Base URL</span><input id="ollama-base-url" type="text" placeholder="http://localhost:11434/v1" autocomplete="off" /></div>
+
+        <label class="s-label">Local speech-to-text <span class="s-hint">set this and audio never leaves the machine — no key, no cloud fallback</span></label>
+        <div class="s-field"><span>Server URL</span><input id="stt-base-url" type="text" placeholder="http://127.0.0.1:8178/inference" autocomplete="off" /></div>
+        <div class="s-field"><span>Model</span><input id="stt-model" type="text" placeholder="optional — whisper.cpp ignores this" autocomplete="off" /></div>
+        <div class="s-field"><span>Start script</span><input id="stt-start-script" type="text" placeholder="auto: ..\whisper-server\start-whisper.bat — starts with cue" autocomplete="off" /></div>
+
+        <label class="s-label">Models <span class="s-hint">fast = Smart off · smart = Smart on</span></label>
+        <div class="s-field"><span>Fast</span><select id="model-fast-select"></select></div>
+        <div class="s-field hidden" id="model-fast-custom"><span></span><input id="model-fast" type="text" placeholder="custom model id" autocomplete="off" /></div>
+        <div class="s-field"><span>Smart</span><select id="model-smart-select"></select></div>
+        <div class="s-field hidden" id="model-smart-custom"><span></span><input id="model-smart" type="text" placeholder="custom model id" autocomplete="off" /></div>
+
+        <div class="s-status" id="s-status"></div>
+      </div>
+
+      <!-- Tab: AI Roles -->
+      <div class="s-body s-tab-pane hidden" data-pane="roles">
+        <label class="s-label">Understanding <span class="s-hint">writes the answers · provider &amp; models are in 🔑 Keys</span></label>
+        <div class="s-status" id="roles-understanding"></div>
+
+        <label class="s-label">Listening <span class="s-hint">speech-to-text · Claude and ChatGPT accounts can't take audio</span></label>
+        <div class="s-field"><span>Engine</span><select id="stt-provider">
+          <option value="auto">Auto (local server, else Deepgram → OpenAI → Gemini)</option>
+          <option value="local">Local whisper (offline, uses Server URL in 🔑 Keys)</option>
+          <option value="openai">GPT — OpenAI Realtime / Whisper (API key)</option>
+          <option value="deepgram">Deepgram (API key)</option>
+          <option value="gemini">Gemini (API key)</option>
+        </select></div>
+        <label class="s-check"><input id="show-transcript" type="checkbox" /> Show live transcript in the panel</label>
+
+        <label class="s-label">Live insights <span class="s-hint">a 💡 card in its own bubble each time the interviewer asks a question</span></label>
+        <label class="s-check"><input id="insights-enabled" type="checkbox" /> Generate live insights while listening</label>
+        <div class="s-field"><span>Provider</span><select id="insights-provider">
+          <option value="">Same as Understanding</option>
+          <option value="ollama">Ollama (local, free)</option>
+          <option value="claude">Claude (your account)</option>
+          <option value="codex">ChatGPT (your account)</option>
+          <option value="openai">OpenAI (API key)</option>
+          <option value="anthropic">Anthropic (API key)</option>
+          <option value="gemini">Gemini (API key)</option>
+        </select></div>
+        <div class="s-field" id="insights-model-row"><span>Model</span><select id="insights-model-select"></select></div>
+        <div class="s-field hidden" id="insights-model-custom"><span></span><input id="insights-model" type="text" placeholder="custom model id" autocomplete="off" /></div>
+
+        <label class="s-label">Watching <span class="s-hint">runs while listening (▢) is on · only re-reads the screen when it changes</span></label>
+        <div class="s-field"><span>Mode</span><select id="watch-mode">
+          <option value="off">Off — screenshot only when you ask</option>
+          <option value="constant">Constant — keep a live screen summary</option>
+        </select></div>
+        <div class="s-field"><span>Provider</span><select id="watch-provider">
+          <option value="ollama">Ollama (local, free)</option>
+          <option value="claude">Claude (your account)</option>
+          <option value="codex">ChatGPT (your account)</option>
+          <option value="openai">OpenAI (API key)</option>
+          <option value="anthropic">Anthropic (API key)</option>
+          <option value="gemini">Gemini (API key)</option>
+        </select></div>
+        <div class="s-field"><span>Model</span><select id="watch-model-select"></select></div>
+        <div class="s-field hidden" id="watch-model-custom"><span></span><input id="watch-model" type="text" placeholder="custom model id (must support images)" autocomplete="off" /></div>
+        <div class="s-field"><span>Every (sec)</span><input id="watch-interval" type="number" min="2" step="1" /></div>
+        <label class="s-check"><input id="watch-attach" type="checkbox" /> Also send a fresh screenshot when you press Assist</label>
+      </div>
+
+      <!-- Tab: Profile -->
+      <div class="s-body s-tab-pane hidden" data-pane="profile">
+        <label class="s-label">Your resume <span class="s-hint">paste full resume — cue parses it into sections</span></label>
+        <textarea id="resume-text" rows="7" spellcheck="false" placeholder="Paste your full resume here. cue will extract Name, Summary, Experience, Skills, Projects, and Education automatically."></textarea>
+
+        <label class="s-label">Target job description <span class="s-hint">optional — every answer gets tailored to this role</span></label>
+        <textarea id="job-description" rows="5" spellcheck="false" placeholder="Paste the job description for the role you're interviewing for. cue will highlight your most relevant experience."></textarea>
+      </div>
+
+      <!-- Tab: Interview Prep -->
+      <div class="s-body s-tab-pane hidden" data-pane="prep">
+        <label class="s-label">Your STAR stories <span class="s-hint">write 3–5 real behavioral stories — used for "tell me about a time…" questions</span></label>
+        <textarea id="star-stories" rows="8" spellcheck="false" placeholder="Story 1: At [Company], we faced [situation]. I was responsible for [task]. I did [specific actions]. The result was [outcome with metrics if possible].&#10;&#10;Story 2: ..."></textarea>
+
+        <label class="s-label">Why this company <span class="s-hint">used for motivation questions</span></label>
+        <textarea id="why-company" rows="3" spellcheck="false" placeholder="e.g. I admire how [company] has [specific thing]. Their work on [X] aligns with my experience in [Y]..."></textarea>
+
+        <label class="s-label">Why leaving current role <span class="s-hint">keep it positive</span></label>
+        <textarea id="why-leaving" rows="2" spellcheck="false" placeholder="e.g. I've grown a lot at [company] and I'm looking for [next challenge]..."></textarea>
+
+        <label class="s-label">Work style &amp; values <span class="s-hint">used for culture fit and situational questions</span></label>
+        <textarea id="work-style" rows="3" spellcheck="false" placeholder="e.g. I prefer data-driven decisions, work well with autonomy, value direct feedback, thrive in fast-paced environments..."></textarea>
+      </div>
+
+      <!-- Tab: Q&A -->
+      <div class="s-body s-tab-pane hidden" data-pane="qa">
+        <label class="s-label">Salary target <span class="s-hint">used when asked about compensation</span></label>
+        <input id="salary-target" type="text" placeholder="e.g. $150k–$180k base + equity, open to discuss total comp" autocomplete="off" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.14);background:rgba(0,0,0,0.25);color:#fff;font-size:13px;font-family:inherit;outline:none;" />
+
+        <label class="s-label" style="margin-top:14px;">Questions to ask the interviewer <span class="s-hint">cue will suggest these at the end</span></label>
+        <textarea id="questions-to-ask" rows="6" spellcheck="false" placeholder="e.g.&#10;- What does success look like in the first 90 days?&#10;- How does the team handle technical debt?&#10;- What's the biggest challenge the team is facing right now?&#10;- How does feedback and mentorship work here?"></textarea>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- First-run tutorial / walkthrough -->
+  <div id="onboard-scrim" class="hidden">
+    <div id="onboard" class="glass">
+      <div class="ob-dots" id="ob-dots"></div>
+      <div class="ob-icon" id="ob-icon"></div>
+      <div class="ob-title" id="ob-title"></div>
+      <div class="ob-body" id="ob-body"></div>
+      <div class="ob-buttons" id="ob-buttons"></div>
+      <div class="ob-actions">
+        <button id="ob-skip" class="ob-ghost">Skip</button>
+        <div class="spacer"></div>
+        <button id="ob-back" class="ob-ghost">Back</button>
+        <button id="ob-next" class="ob-primary">Next</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="icons.js"></script>
+  <script src="renderer.js"></script>
+</body>
+</html>
