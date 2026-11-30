@@ -13,7 +13,7 @@ const SETTLE_MS = 1500; // interviewer silence before we treat the question as f
 const MIN_QUESTION_CHARS = 12;
 const QUESTION_WINDOW_MS = 60000; // how far back to look for the start of the question
 
-// %APPDATA%\cue\insights.log — why a card was or wasn't made.
+// %APPDATA%\glassmind\insights.log — why a card was or wasn't made.
 let logFile = null;
 function log(...parts) {
   console.log('[insights]', ...parts);
@@ -32,7 +32,7 @@ function log(...parts) {
 const QUESTION_RE = /\?|(^|[.!,]\s*|\bso\s+|\bokay\s+|\balright\s+|\band\s+|\bnow\s+)(tell me|walk me through|describe|explain|talk (me )?about|give me an example|share|what|why|how|when|where|which|who|can you|could you|would you|do you|did you|have you|are you|is there|if you)\b/i;
 
 const INSIGHT_SYSTEM =
-  'You are cue, giving a candidate a glanceable hint during a live interview while they listen. ' +
+  'You are GlassMind, giving a candidate a glanceable hint during a live interview while they listen. ' +
   'Always respond in clear, natural English. ' +
   'The interviewer just asked the question below. Reply in exactly this format, nothing else:\n' +
   'TYPE: <Behavioral | Technical | Motivation | Situational | Experience | Compensation | Coding | Clarifying | Other>\n' +

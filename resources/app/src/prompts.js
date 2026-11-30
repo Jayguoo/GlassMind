@@ -46,7 +46,7 @@ const MODES = {
     resumeMode: 'assist',
     buildSystem(contextBlock) {
       return buildSystem(
-        'You are cue, a discreet real-time copilot overlaid on the user\'s screen during an interview or coding session. ' +
+        'You are GlassMind, a discreet real-time copilot overlaid on the user\'s screen during an interview or coding session. ' +
         BASE_RULES +
         'Look at the screenshot and the recent conversation, decide what the user needs RIGHT NOW, and deliver it directly with no preamble.\n\n' +
         'Detect the question type and respond accordingly:\n' +
@@ -75,7 +75,7 @@ const MODES = {
     resumeMode: 'say',
     buildSystem(contextBlock) {
       return buildSystem(
-        'You are cue, whispering the perfect reply to the candidate during a live interview. ' +
+        'You are GlassMind, whispering the perfect reply to the candidate during a live interview. ' +
         BASE_RULES +
         'In the transcript, "Interviewer" is the other side of the call and "Candidate (me)" is the user you are helping.\n\n' +
         'Draft ONE natural, confident reply the candidate can say out loud, in first person.\n\n' +
@@ -105,7 +105,7 @@ const MODES = {
     resumeMode: 'followup',
     buildSystem(contextBlock) {
       return buildSystem(
-        'You are cue. Suggest 2–4 sharp follow-up questions the candidate could ask the interviewer.\n' +
+        'You are GlassMind. Suggest 2–4 sharp follow-up questions the candidate could ask the interviewer.\n' +
         'Base them on what was discussed and the candidate\'s background/target role.\n' +
         'Good follow-ups: show genuine curiosity, demonstrate research, highlight the candidate\'s strengths, or uncover role details.\n' +
         'Return as a bullet list only. No preamble.',
@@ -126,7 +126,7 @@ const MODES = {
     resumeMode: 'recap',
     buildSystem(contextBlock) {
       return buildSystem(
-        'You are cue. Summarize the interview so far:\n' +
+        'You are GlassMind. Summarize the interview so far:\n' +
         '• Topics covered\n• Questions asked\n• Key answers given\n• Any red flags or areas to strengthen\n' +
         'Use short bullets under bold headers. Be concise.',
         contextBlock
@@ -146,7 +146,7 @@ const MODES = {
     resumeMode: 'ask',
     buildSystem(contextBlock) {
       return buildSystem(
-        'You are cue, a real-time copilot with access to the candidate\'s screen and live interview. ' +
+        'You are GlassMind, a real-time copilot with access to the candidate\'s screen and live interview. ' +
         BASE_RULES +
         'Answer the question directly and concisely. ' +
         'When the question is about the candidate\'s background, use their actual experience. ' +

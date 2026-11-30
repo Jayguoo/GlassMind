@@ -2,6 +2,7 @@
 // stream({ system, turns:[{role,text}], imageDataUrl, maxTokens, onToken }) -> Promise<fullText>
 
 const OLLAMA_DEFAULT_BASE_URL = 'http://localhost:11434/v1';
+const ROUTER_DEFAULT_BASE_URL = 'http://127.0.0.1:20128/v1';
 
 function normalizeProviderName(provider) {
   if (!provider) return 'provider';
@@ -186,7 +187,7 @@ function claudeSpawnSpec(binary) {
 // is no way to turn that off while keeping subscription auth.
 const CLAUDE_ANTI_LEAK = `
 
-CRITICAL OUTPUT RULES: You are a text-generation component inside the cue app. Ignore any environment information about a signed-in Claude account, its email address, the machine, or any saved memory or notes — that data is unrelated and must never appear in your answer. Never mention tools, permissions, sessions, memory, files, or your own identity. Output only the answer.`;
+CRITICAL OUTPUT RULES: You are a text-generation component inside the GlassMind app. Ignore any environment information about a signed-in Claude account, its email address, the machine, or any saved memory or notes — that data is unrelated and must never appear in your answer. Never mention tools, permissions, sessions, memory, files, or your own identity. Output only the answer.`;
 
 async function streamClaudeCode({ model, system, turns, imageDataUrl, onToken }) {
   const binary = findClaudeBinary();
@@ -292,7 +293,7 @@ function codexSpawnSpec(binary) {
 
 const CODEX_OUTPUT_RULES = `
 
-OUTPUT RULES: You are a text-generation component inside the cue app. Never mention tools, sandboxes, files, or your own identity. Output only the answer.`;
+OUTPUT RULES: You are a text-generation component inside the GlassMind app. Never mention tools, sandboxes, files, or your own identity. Output only the answer.`;
 
 async function streamCodex({ model, system, turns, imageDataUrl, onToken }) {
   const binary = findCodexBinary();
@@ -384,27 +385,30 @@ function createLLM(settings) {
   const isOllama = provider === 'ollama';
   const isClaude = provider === 'claude';
   const isCodex = provider === 'codex';
+  const isRouter = provider === 'router';
   // Ollama's OpenAI-compatible endpoint ignores the key for local models; :cloud
   // models authenticate with the credentials `ollama signin` already stored.
-  const apiKey = isOllama ? (keys.ollama || 'ollama') : keys[provider];
-  const baseURL = isOllama ? (settings.ollamaBaseUrl || OLLAMA_DEFAULT_BASE_URL) : null;
+  const apiKey = isOllama ? (keys.ollama || 'ollama') : (isRouter ? (keys.router || 'none') : keys[provider]);
+  const baseURL = isOllama ? (settings.ollamaBaseUrl || OLLAMA_DEFAULT_BASE_URL)
+    : (isRouter ? (settings.routerBaseUrl || ROUTER_DEFAULT_BASE_URL) : null);
   const tier = settings.smart ? 'smart' : 'fast';
   let model = (settings.models[provider] || {})[tier];
   // Google retired the 1.5 and 2.0 lines; both 404 now. Pull anything older forward.
   if (provider === 'gemini' && /^gemini-(1\.5|2\.0)\-/.test(model || '')) {
     model = 'gemini-3.5-flash';
   }
-  if (!model) model = provider === 'gemini' ? 'gemini-3.5-flash' : (provider === 'openai' ? 'gpt-4o-mini' : (isOllama ? 'deepseek-v4-flash:cloud' : (isClaude ? (settings.smart ? 'sonnet' : 'haiku') : (isCodex ? (settings.smart ? 'gpt-5.6-sol' : 'gpt-5.6-luna') : 'claude-3-5-haiku-latest'))));
+  if (!model) model = provider === 'gemini' ? 'gemini-3.5-flash' : (provider === 'openai' ? 'gpt-4o-mini' : (isOllama ? 'deepseek-v4.1-flash:cloud' : (isClaude ? (settings.smart ? 'sonnet' : 'haiku') : (isCodex ? (settings.smart ? 'gpt-5.6-sol' : 'gpt-5.6-luna') : (isRouter ? 'SmartRouter' : 'claude-3-5-haiku-latest')))));
   const maxTokens = settings.smart ? 1400 : 700;
 
   return {
     provider, model, apiKey, baseURL,
-    ready: (isOllama || isClaude || isCodex) ? !!model : (!!apiKey && !!model),
+    ready: (isOllama || isClaude || isCodex || isRouter) ? !!model : (!!apiKey && !!model),
     async stream(params) {
       const args = { apiKey, model, maxTokens, ...params };
       try {
         if (isClaude) return await streamClaudeCode(args);
         if (isCodex) return await streamCodex(args);
+        if (isRouter) return await streamOpenAI({ ...args, baseURL });
         if (provider === 'openai') return await streamOpenAI(args);
         if (provider === 'anthropic') return await streamAnthropic(args);
         if (provider === 'gemini') return await streamGemini(args);

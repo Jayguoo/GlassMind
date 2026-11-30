@@ -7,7 +7,6 @@
   const isMac = cue.platform === 'darwin';
 
   // ---- paint icons -------------------------------------------------------
-  $('#logo-btn').innerHTML = icon('logo', { size: 18 });
   $('.tb-hide .chev').innerHTML = icon('chevron-down', { size: 14 });
   $('#stop-btn').innerHTML = icon('stop-square', { size: 15 });
   document.querySelector('.act[data-mode="assist"] .ic').innerHTML = icon('sparkles', { size: 16 });
@@ -15,7 +14,6 @@
   document.querySelector('.act[data-mode="followup"] .ic').innerHTML = icon('message-circle', { size: 16 });
   document.querySelector('.act[data-mode="recap"] .ic').innerHTML = icon('refresh-cw', { size: 16 });
   $('#smart-toggle .ic').innerHTML = icon('zap', { size: 14 });
-  $('#more-btn').innerHTML = icon('more-horizontal', { size: 18 });
   $('#send-btn').innerHTML = icon('play', { size: 11 });
   const transcriptIC = document.querySelector('#transcript-toggle-btn .ic');
   if (transcriptIC) transcriptIC.innerHTML = icon('file-text', { size: 15 });
@@ -389,6 +387,7 @@
     try {
       micStream = await navigator.mediaDevices.getUserMedia({
         audio: {
+          ...(settings && settings.micDeviceId ? { deviceId: { exact: settings.micDeviceId } } : {}),
           echoCancellation: true,
           noiseSuppression: true,
           autoGainControl: true,
@@ -498,7 +497,7 @@
     } catch (err) {
       const message = err && err.message ? err.message : String(err);
       cue.log('system audio error: ' + message);
-      showStatus('Meeting audio could not be started. Grant screen/audio access to cue and try again.');
+      showStatus('Meeting audio could not be started. Grant screen/audio access to GlassMind and try again.');
     }
   }
   function stopSystemAudio() {
@@ -703,9 +702,108 @@
 
   // ---- settings ----------------------------------------------------------
   const scrim = $('#settings-scrim');
+  const STANDALONE = location.hash === '#settings';
+  if (STANDALONE) document.body.classList.add('standalone');
+  const KB_LABELS = {
+    toggleVisibility: 'Show / hide GlassMind', ask: 'Assist (ask about screen & audio)', say: 'What should I say?', leetcode: 'Solve coding problem',
+    clear: 'Clear conversation', toggleSession: 'Start / stop listening', moveUp: 'Move window up', moveDown: 'Move window down',
+    moveLeft: 'Move window left', moveRight: 'Move window right', scrollUp: 'Scroll response up', scrollDown: 'Scroll response down',
+    home: 'Open Home', quit: 'Quit GlassMind'
+  };
+  const KB_DEFAULTS = {
+    toggleVisibility: 'CommandOrControl+\\', ask: 'CommandOrControl+Return', say: 'CommandOrControl+Shift+Return', leetcode: 'CommandOrControl+H',
+    clear: 'CommandOrControl+R', toggleSession: 'CommandOrControl+Shift+\\', moveUp: 'CommandOrControl+Up', moveDown: 'CommandOrControl+Down',
+    moveLeft: 'CommandOrControl+Left', moveRight: 'CommandOrControl+Right', scrollUp: 'CommandOrControl+Shift+Up', scrollDown: 'CommandOrControl+Shift+Down',
+    home: 'CommandOrControl+Shift+H', quit: 'CommandOrControl+Shift+X'
+  };
+  const kbShow = (a) => a ? a.replace('CommandOrControl', 'Ctrl').replace('Return', 'Enter') : 'unset';
+  function accelFromEvent(e) {
+    if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return null;
+    let k = e.key;
+    if (k === 'Enter') k = 'Return'; else if (k === ' ') k = 'Space'; else if (k.startsWith('Arrow')) k = k.slice(5); else if (k.length === 1) k = k.toUpperCase();
+    const mods = [];
+    if (e.ctrlKey || e.metaKey) mods.push('CommandOrControl'); if (e.altKey) mods.push('Alt'); if (e.shiftKey) mods.push('Shift');
+    return mods.length ? mods.concat(k).join('+') : null;
+  }
+  function renderKeybinds() {
+    const list = $('#keybind-list'); list.innerHTML = '';
+    for (const id of Object.keys(KB_LABELS)) {
+      const row = document.createElement('div'); row.className = 'kb-row';
+      const lab = document.createElement('span'); lab.textContent = KB_LABELS[id];
+      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'kb-key'; btn.textContent = kbShow(settings.keybinds[id]);
+      btn.addEventListener('click', () => {
+        btn.classList.add('rec'); btn.textContent = 'press keys…'; cue.keybindsPause(true);
+        const done = () => { btn.classList.remove('rec'); btn.textContent = kbShow(settings.keybinds[id]); document.removeEventListener('keydown', onKey, true); cue.keybindsPause(false); };
+        const onKey = (e) => {
+          e.preventDefault(); e.stopPropagation();
+          if (e.key === 'Escape') return done();
+          if (e.key === 'Backspace') { settings.keybinds[id] = ''; return done(); }
+          const a = accelFromEvent(e); if (!a) return;
+          settings.keybinds[id] = a; done();
+        };
+        document.addEventListener('keydown', onKey, true);
+      });
+      row.append(lab, btn); list.appendChild(row);
+    }
+  }
+  $('#keybind-reset').addEventListener('click', () => { settings.keybinds = { ...KB_DEFAULTS }; renderKeybinds(); });
+
+  async function refreshGoogle() {
+    const g = await cue.googleStatus();
+    $('#g-status').textContent = g.connected ? 'Connected' + (g.email ? ' as ' + g.email : '') : 'Not connected';
+    $('#g-btn').textContent = g.connected ? 'Disconnect' : 'Connect Google';
+    $('#g-btn').dataset.on = g.connected ? '1' : '';
+  }
+  $('#g-btn').addEventListener('click', async () => {
+    const btn = $('#g-btn');
+    if (btn.dataset.on) { await cue.googleDisconnect(); return refreshGoogle(); }
+    btn.disabled = true; $('#g-status').textContent = 'Waiting for you to approve in your browser…';
+    const r = await cue.googleConnect($('#g-id').value, $('#g-secret').value);
+    btn.disabled = false;
+    if (!r.ok) $('#g-status').textContent = 'Failed: ' + r.error; else await refreshGoogle();
+    if (!r.ok) btn.textContent = 'Connect Google';
+  });
+
+  async function fillMics() {
+    const sel = $('#mic-device');
+    try {
+      const devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput' && d.deviceId !== 'default' && d.deviceId !== 'communications');
+      sel.innerHTML = '<option value="">System default</option>' + devs.map((d, i) => '<option value="' + d.deviceId + '">' + (d.label || 'Microphone ' + (i + 1)).replace(/</g, '&lt;') + '</option>').join('');
+      sel.value = settings.micDeviceId || '';
+    } catch (e) { console.log('[mics] list failed:', e && e.message); }
+  }
+  let testStop = null;
+  $('#mic-test').addEventListener('click', async () => {
+    if (testStop) { testStop(); return; }
+    try {
+      const id = $('#mic-device').value;
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: id ? { deviceId: { exact: id } } : true });
+      const ctx = new AudioContext(); const an = ctx.createAnalyser(); an.fftSize = 512;
+      ctx.createMediaStreamSource(stream).connect(an);
+      const buf = new Uint8Array(an.fftSize); const meter = $('#mic-meter'); const bar = $('#mic-meter-bar');
+      meter.classList.remove('hidden'); $('#mic-test').textContent = 'Stop test';
+      const t = setInterval(() => {
+        an.getByteTimeDomainData(buf); let peak = 0;
+        for (const v of buf) peak = Math.max(peak, Math.abs(v - 128));
+        bar.style.width = Math.min(100, peak / 64 * 100) + '%';
+      }, 60);
+      testStop = () => { clearInterval(t); stream.getTracks().forEach((x) => x.stop()); ctx.close(); meter.classList.add('hidden'); $('#mic-test').textContent = 'Test microphone'; testStop = null; };
+      fillMics(); // labels appear once permission is granted
+    } catch (e) { showStatus('Microphone test failed: ' + (e.message || e)); }
+  });
+
+  cue.on('toggle-panel', () => $('#hide-btn').click());
+  cue.on('clear-all', () => { const b = document.getElementById('clear-transcript-btn'); if (b) b.click(); });
+  cue.on('scroll-panel', (d) => { messages.scrollBy({ top: d * 120, behavior: 'smooth' }); followTail = false; });
+
   function openSettings() { fillSettings(); scrim.classList.remove('hidden'); }
-  function closeSettings() { saveSettings(); scrim.classList.add('hidden'); }
-  $('#more-btn').addEventListener('click', openSettings);
+  async function closeSettings() { await saveSettings(); if (STANDALONE) window.close(); else scrim.classList.add('hidden'); }
+  cue.on('settings-reload', async () => {
+    if (STANDALONE) return;
+    settings = await cue.settingsGet();
+    setTranscriptOpen(!!settings.showTranscript);
+    updatePrepStatus(); updateSmartTooltip(); smartBtn.classList.toggle('on', !!settings.smart);
+  });
   $('#s-close').addEventListener('click', closeSettings);
   scrim.addEventListener('click', (e) => { if (e.target === scrim) closeSettings(); });
 
@@ -730,7 +828,8 @@
     gemini: ['gemini-3.8-flash', 'gemini-3.5-flash', 'gemini-2.5-pro'],
     ollama: [], // filled from the local Ollama install
     claude: ['haiku', 'sonnet', 'opus', 'claude-opus-5', 'claude-opus-4-8'],
-    codex: ['gpt-6-astra', 'gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-5.6-luna', 'gpt-5.5']
+    codex: ['gpt-6-astra', 'gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-5.6-luna', 'gpt-5.5'],
+    router: ['SmartRouter', 'cc/claude-haiku-4-5-20251001', 'cc/claude-sonnet-5', 'cc/claude-opus-5', 'cx/gpt-5.6-luna', 'cx/gpt-5.6-sol', 'gc/gemini-2.5-flash']
   };
   const CUSTOM = '__custom__';
 
@@ -790,6 +889,16 @@
   }
 
   function fillSettings() {
+    settings.keybinds = { ...KB_DEFAULTS, ...(settings.keybinds || {}) };
+    $('#open-at-login').checked = !!settings.openAtLogin;
+    $('#hide-all').checked = settings.hideAllOnToggle !== false;
+    $('#stt-language').value = settings.sttLanguage || 'en';
+    $('#output-language').value = settings.outputLanguage || 'English';
+    fillMics();
+    renderKeybinds();
+    $('#g-id').value = settings.googleClientId || '';
+    $('#g-secret').value = settings.googleClientSecret || '';
+    refreshGoogle();
     // Keys tab
     document.querySelectorAll('#provider-seg button').forEach((b) => b.classList.toggle('on', b.dataset.provider === settings.provider));
     $('#key-openai').value = settings.apiKeys.openai || '';
@@ -797,6 +906,8 @@
     $('#key-gemini').value = settings.apiKeys.gemini || '';
     $('#key-deepgram').value = settings.apiKeys.deepgram || '';
     $('#ollama-base-url').value = settings.ollamaBaseUrl || '';
+    $('#key-router').value = settings.apiKeys.router || '';
+    $('#router-base-url').value = settings.routerBaseUrl || '';
     $('#stt-base-url').value = settings.sttBaseUrl || '';
     $('#stt-model').value = settings.sttModel || '';
     $('#stt-start-script').value = settings.sttStartScript || '';
@@ -870,12 +981,20 @@
   }));
 
   async function saveSettings() {
+    if (testStop) testStop();
+    settings.openAtLogin = $('#open-at-login').checked;
+    settings.hideAllOnToggle = $('#hide-all').checked;
+    settings.micDeviceId = $('#mic-device').value;
+    settings.sttLanguage = $('#stt-language').value;
+    settings.outputLanguage = $('#output-language').value;
     // Keys
     settings.apiKeys.openai = $('#key-openai').value.trim();
     settings.apiKeys.anthropic = $('#key-anthropic').value.trim();
     settings.apiKeys.gemini = $('#key-gemini').value.trim();
     settings.apiKeys.deepgram = $('#key-deepgram').value.trim();
     settings.ollamaBaseUrl = $('#ollama-base-url').value.trim() || 'http://localhost:11434/v1';
+    settings.apiKeys.router = $('#key-router').value.trim();
+    settings.routerBaseUrl = $('#router-base-url').value.trim() || 'http://127.0.0.1:20128/v1';
     settings.sttBaseUrl = $('#stt-base-url').value.trim();
     settings.sttModel = $('#stt-model').value.trim();
     settings.sttStartScript = $('#stt-start-script').value.trim();
@@ -918,13 +1037,13 @@
   // ---- global keys -------------------------------------------------------
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !scrim.classList.contains('hidden')) closeSettings();
-    if ((e.metaKey || e.ctrlKey) && e.key === ',') { e.preventDefault(); openSettings(); }
+    if ((e.metaKey || e.ctrlKey) && e.key === ',') { e.preventDefault(); cue.openSettings(); }
   });
 
   // ---- click-through: only the UI blocks the mouse; empty gaps pass to your screen ----
   let ignoring = null;
   let draggingWindow = false;
-  function setIgnore(v) { if (v !== ignoring) { ignoring = v; cue.setIgnoreMouse(v); } }
+  function setIgnore(v) { if (STANDALONE) return; if (v !== ignoring) { ignoring = v; cue.setIgnoreMouse(v); } }
   document.addEventListener('mousemove', (e) => {
     if (draggingWindow) return; // the window moves under the cursor; never go click-through mid-drag
     const el = document.elementFromPoint(e.clientX, e.clientY);
@@ -958,8 +1077,8 @@
   // ---- onboarding / first-run tutorial -----------------------------------
   const obScrim = $('#onboard-scrim');
   const permissionHelp = isWindows
-    ? 'cue needs permission to see and hear. Open Windows Privacy & security settings, allow <strong>Microphone</strong> and <strong>Screen recording</strong> for cue, then come back here.'
-    : 'cue needs two macOS permissions. Click each button, turn <strong>cue</strong> ON in the window that opens, then come back here.';
+    ? 'GlassMind needs permission to see and hear. Open Windows Privacy & security settings, allow <strong>Microphone</strong> and <strong>Screen recording</strong> for GlassMind, then come back here.'
+    : 'GlassMind needs two macOS permissions. Click each button, turn <strong>GlassMind</strong> ON in the window that opens, then come back here.';
   const permissionButtons = isWindows
     ? [
         { label: 'Open Microphone settings', action: () => cue.openPane('ms-settings:privacy-microphone') },
@@ -975,30 +1094,30 @@
   const OB_STEPS = [
     {
       icon: '👋',
-      title: 'Welcome to cue',
-      body: 'cue is a private AI copilot that floats over your screen. It can <strong>see your screen</strong>, <strong>hear your meetings</strong>, and help you answer questions or solve coding problems — while staying hidden from most screen shares.<br><br>This quick guide gets you running in about a minute.'
+      title: 'Welcome to GlassMind',
+      body: 'GlassMind is a private AI copilot that floats over your screen. It can <strong>see your screen</strong>, <strong>hear your meetings</strong>, and help you answer questions or solve coding problems — while staying hidden from most screen shares.<br><br>This quick guide gets you running in about a minute.'
     },
     {
       icon: '🔐',
-      title: 'Allow cue to see & hear',
+      title: 'Allow GlassMind to see & hear',
       body: permissionHelp + '<ul><li><strong>Microphone</strong> — to hear you</li><li><strong>Screen recording</strong> — to see your screen and hear meeting audio</li></ul>',
       buttons: permissionButtons
     },
     {
       icon: '🔑',
       title: 'Connect an AI provider',
-      body: 'cue uses <strong>your own</strong> API key — pick <span class="hl">OpenAI</span>, <span class="hl">Anthropic</span>, or <span class="hl">Google Gemini</span>. Get a key from your provider, then paste it into cue\'s Settings.<br><br><strong>Tip:</strong> For the <em>best</em> real-time listening, add a <span class="hl">Deepgram</span> key (lowest latency streaming transcription). Otherwise, an OpenAI key enables streaming via the Realtime API, and Gemini/Whisper work as batch fallbacks.',
-      buttons: [{ label: 'Open cue Settings', action: () => { finishOnboard(); openSettings(); } }]
+      body: 'GlassMind uses <strong>your own</strong> API key — pick <span class="hl">OpenAI</span>, <span class="hl">Anthropic</span>, or <span class="hl">Google Gemini</span>. Get a key from your provider, then paste it into GlassMind\'s Settings.<br><br><strong>Tip:</strong> For the <em>best</em> real-time listening, add a <span class="hl">Deepgram</span> key (lowest latency streaming transcription). Otherwise, an OpenAI key enables streaming via the Realtime API, and Gemini/Whisper work as batch fallbacks.',
+      buttons: [{ label: 'Open GlassMind Settings', action: () => { finishOnboard(); cue.openSettings(); } }]
     },
     {
       icon: '🫥',
       title: 'Stay hidden in Zoom',
-      body: 'cue is hidden from most screen shares automatically (Google Meet, Teams, QuickTime — nothing to do). <strong>Zoom needs one setting:</strong><br><br>Zoom → <span class="hl">Settings</span> → <span class="hl">Share Screen</span> → <span class="hl">Advanced</span> → <strong>Screen capture mode</strong> → choose <strong>“Advanced capture with window filtering.”</strong><br><br>Avoid “<strong>without</strong> window filtering” — that mode reveals cue.'
+      body: 'GlassMind is hidden from most screen shares automatically (Google Meet, Teams, QuickTime — nothing to do). <strong>Zoom needs one setting:</strong><br><br>Zoom → <span class="hl">Settings</span> → <span class="hl">Share Screen</span> → <span class="hl">Advanced</span> → <strong>Screen capture mode</strong> → choose <strong>“Advanced capture with window filtering.”</strong><br><br>Avoid “<strong>without</strong> window filtering” — that mode reveals GlassMind.'
     },
     {
       icon: '✨',
       title: 'You’re all set',
-      body: 'How to use cue:<ul><li>' + assistShortcut + ' — <strong>Assist</strong> with whatever\'s on screen or being said</li><li>' + solveShortcut + ' — solve a coding problem on screen</li><li>Click <strong>▢</strong> in the top bar to start listening to a meeting</li><li>Type a question and press <span class="kbd">↵</span></li></ul>Reopen this guide anytime by clicking the <strong>cue logo</strong>. Quit with ' + quitShortcut + '.'
+      body: 'How to use GlassMind:<ul><li>' + assistShortcut + ' — <strong>Assist</strong> with whatever\'s on screen or being said</li><li>' + solveShortcut + ' — solve a coding problem on screen</li><li>Click <strong>▢</strong> in the top bar to start listening to a meeting</li><li>Type a question and press <span class="kbd">↵</span></li></ul>Quit with ' + quitShortcut + '.'
     }
   ];
   let obIndex = 0;
@@ -1023,7 +1142,6 @@
   $('#ob-next').addEventListener('click', () => { if (obIndex === OB_STEPS.length - 1) finishOnboard(); else { obIndex++; renderOnboard(); } });
   $('#ob-back').addEventListener('click', () => { if (obIndex > 0) { obIndex--; renderOnboard(); } });
   $('#ob-skip').addEventListener('click', finishOnboard);
-  $('#logo-btn').addEventListener('click', showOnboard);
 
   // ---- boot --------------------------------------------------------------
   (async function boot() {
@@ -1049,7 +1167,7 @@
       // Windows 10: update the onboarding screen recording button to be more helpful
       const ob = OB_STEPS[1];
       ob.buttons = ob.buttons.filter((b) => !b.label.toLowerCase().includes('screen'));
-      ob.body = 'cue needs microphone permission to hear you. Click the button below to open Windows microphone settings and allow cue.<br><br><strong>Screen capture works automatically on Windows 10</strong> — no additional permission needed.<ul><li><strong>Microphone</strong> — to hear you</li><li><strong>Screen recording</strong> — works automatically on Windows 10</li></ul>';
+      ob.body = 'GlassMind needs microphone permission to hear you. Click the button below to open Windows microphone settings and allow GlassMind.<br><br><strong>Screen capture works automatically on Windows 10</strong> — no additional permission needed.<ul><li><strong>Microphone</strong> — to hear you</li><li><strong>Screen recording</strong> — works automatically on Windows 10</li></ul>';
     }
 
     smartBtn.classList.toggle('on', !!settings.smart);
@@ -1062,6 +1180,7 @@
 
     const st = await cue.captureState();
     setListeningButton(st.active);
-    if (!settings.onboarded) showOnboard();
+    if (STANDALONE) openSettings();
+    else if (!settings.onboarded) showOnboard();
   })();
 })();

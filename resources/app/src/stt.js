@@ -31,12 +31,13 @@ function resolveLocalSttUrl(baseUrl) {
 // Multipart POST straight to a local transcription server. Deliberately not the
 // OpenAI SDK: this must work against whisper.cpp's plain /inference route, and
 // audio never leaves the machine so there is no key to manage.
-async function transcribeLocal(wav, url, model) {
+async function transcribeLocal(wav, url, model, language) {
   const form = new FormData();
   form.append('file', new Blob([wav], { type: 'audio/wav' }), 'audio.wav');
   form.append('response_format', 'json');
   form.append('temperature', '0');
   if (model) form.append('model', model);
+  form.append('language', language || 'en'); // whisper.cpp: 'auto' detects
   const r = await fetch(url, { method: 'POST', body: form });
   if (!r.ok) {
     const detail = (await r.text().catch(() => '')).slice(0, 200);
@@ -146,7 +147,7 @@ function createSTT(settings) {
   const choice = settings.sttProvider || 'auto';
   if (choice !== 'auto') {
     const url = resolveLocalSttUrl(settings.sttBaseUrl);
-    if (choice === 'local' && url) chain.push({ p: 'local', fn: (wav) => transcribeLocal(wav, url, settings.sttModel) });
+    if (choice === 'local' && url) chain.push({ p: 'local', fn: (wav) => transcribeLocal(wav, url, settings.sttModel, settings.sttLanguage) });
     if (choice === 'openai' && keys.openai) chain.push({ p: 'openai', fn: (wav) => transcribeOpenAI(keys.openai, wav, settings.sttModel) });
     if (choice === 'gemini' && keys.gemini) chain.push({ p: 'gemini', fn: (wav) => transcribeGemini(keys.gemini, wav) });
     // deepgram is streaming-only; batch has nothing to fall back to.
@@ -157,7 +158,7 @@ function createSTT(settings) {
   // on this machine. If it is down, transcription fails loudly instead.
   const localUrl = resolveLocalSttUrl(settings.sttBaseUrl);
   if (localUrl) {
-    chain.push({ p: 'local', fn: (wav) => transcribeLocal(wav, localUrl, settings.sttModel) });
+    chain.push({ p: 'local', fn: (wav) => transcribeLocal(wav, localUrl, settings.sttModel, settings.sttLanguage) });
     return buildSTT(chain);
   }
   if (keys.openai) chain.push({ p: 'openai', fn: (wav) => transcribeOpenAI(keys.openai, wav, settings.sttModel) });

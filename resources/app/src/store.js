@@ -6,9 +6,10 @@ const { app } = require('electron');
 const FILE = path.join(app.getPath('userData'), 'cue-data.json');
 
 const DEFAULTS = {
-  provider: 'openai',
+  provider: 'router',
   smart: false,
-  apiKeys: { openai: '', anthropic: '', gemini: '', deepgram: '', ollama: '' },
+  apiKeys: { openai: '', anthropic: '', gemini: '', deepgram: '', ollama: '', router: '' },
+  routerBaseUrl: 'http://127.0.0.1:20128/v1',
   // Ollama's OpenAI-compatible endpoint; change for a remote/tunnelled instance
   ollamaBaseUrl: 'http://localhost:11434/v1',
   // Optional OpenAI-compatible transcription server (e.g. a local Whisper).
@@ -20,11 +21,25 @@ const DEFAULTS = {
   // Listening engine: auto | local | openai | deepgram | gemini
   sttProvider: 'auto',
   showTranscript: false, // open the live transcript panel on launch
+  openAtLogin: false,
+  hideAllOnToggle: true,
+  micDeviceId: '',
+  googleClientId: '',
+  googleClientSecret: '',
+  sttLanguage: 'en',
+  outputLanguage: 'English',
+  keybinds: {
+    toggleVisibility: 'CommandOrControl+\\', ask: 'CommandOrControl+Return', say: 'CommandOrControl+Shift+Return',
+    leetcode: 'CommandOrControl+H', clear: 'CommandOrControl+R', toggleSession: 'CommandOrControl+Shift+\\',
+    moveUp: 'CommandOrControl+Up', moveDown: 'CommandOrControl+Down', moveLeft: 'CommandOrControl+Left', moveRight: 'CommandOrControl+Right',
+    scrollUp: 'CommandOrControl+Shift+Up', scrollDown: 'CommandOrControl+Shift+Down',
+    home: 'CommandOrControl+Shift+H', quit: 'CommandOrControl+Shift+X'
+  },
   // Live insights bubble: a card per interviewer question. provider '' = same as Understanding.
   insights: { enabled: true, provider: '', model: '' },
   // Watching: 'constant' keeps a live screen summary while capture is on.
   // model '' = the provider's fast model.
-  watch: { mode: 'off', provider: 'ollama', model: '', intervalSec: 10, attachScreenshot: false },
+  watch: { mode: 'off', provider: 'router', model: '', intervalSec: 10, attachScreenshot: false },
   // Tab 2: Profile
   resumeText: '',
   jobDescription: '',
@@ -43,11 +58,13 @@ const DEFAULTS = {
     openai: { fast: 'gpt-4o-mini', smart: 'gpt-4o' },
     anthropic: { fast: 'claude-3-5-haiku-latest', smart: 'claude-3-5-sonnet-latest' },
     gemini: { fast: 'gemini-3.5-flash', smart: 'gemini-3.8-flash' },
-    ollama: { fast: 'deepseek-v4-flash:cloud', smart: 'deepseek-v4-flash:cloud' },
+    ollama: { fast: 'deepseek-v4.1-flash:cloud', smart: 'deepseek-v4.1-flash:cloud' },
     // Claude Code aliases resolve to the current model, so these don't rot.
     claude: { fast: 'haiku', smart: 'sonnet' },
     // Codex has no "latest" aliases — real IDs from `codex debug models`.
-    codex: { fast: 'gpt-5.6-luna', smart: 'gpt-5.6-sol' }
+    codex: { fast: 'gpt-5.6-luna', smart: 'gpt-5.6-sol' },
+    // 9router ids: cc/ = Claude, cx/ = Codex, gc/ = Gemini; SmartRouter is its auto combo.
+    router: { fast: 'cc/claude-haiku-4-5-20251001', smart: 'cc/claude-sonnet-5' }
   }
 };
 

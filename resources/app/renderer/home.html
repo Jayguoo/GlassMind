@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self';" />
+  <title>GlassMind</title>
+  <style>
+    :root { --accent:#4aa3ee; --live:#22C55E; --tx:#fafafa; --mut:#a1a1aa; --bd:rgba(255,255,255,.10);
+      --card:#18181b; --hov:rgba(255,255,255,.05); --sec:#27272a; }
+    * { box-sizing: border-box; }
+    html, body { margin:0; height:100%; background:#09090b; color:var(--tx); overflow:hidden;
+      font-family:'Geist Variable',Geist,'Segoe UI Variable','Segoe UI',system-ui,sans-serif; -webkit-font-smoothing:antialiased; }
+    #wrap { height:100%; display:flex; flex-direction:column; }
+    #bar { height:36px; flex:none; display:flex; align-items:center; padding:0 6px 0 16px; -webkit-app-region:drag; }
+    #bar b { flex:1; font-size:12px; font-weight:500; color:var(--mut); }
+    #bar button { -webkit-app-region:no-drag; border:0; background:none; color:var(--mut); font-size:15px; width:34px; height:26px; border-radius:6px; cursor:pointer; }
+    #bar button:hover { background:var(--sec); color:var(--tx); }
+    #main { flex:1; display:flex; min-height:0; }
+    #side { width:224px; flex:none; background:var(--card); border-right:1px solid var(--bd); padding:12px 10px; display:flex; flex-direction:column; gap:2px; overflow-y:auto; }
+    .brand { font-size:15px; font-weight:600; letter-spacing:-.01em; padding:6px 10px 14px; }
+    button.nav { border:0; background:none; color:var(--tx); font:inherit; font-size:13.5px; font-weight:500; padding:8px 10px; border-radius:8px; cursor:pointer; text-align:left; display:flex; align-items:center; gap:10px; }
+    button.nav:hover { background:var(--sec); }
+    button.nav.act { background:var(--sec); }
+    button.nav i { font-style:normal; width:16px; text-align:center; color:var(--mut); }
+    .grow { flex:1; min-height:12px; }
+    .card { border:1px solid var(--bd); border-radius:10px; padding:10px 12px; display:flex; flex-direction:column; gap:7px; margin:8px 0; }
+    .row { display:flex; align-items:center; gap:8px; font-size:12px; }
+    .row .k { color:var(--mut); width:50px; flex:none; }
+    .row .v { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .dot { width:7px; height:7px; border-radius:50%; background:rgba(255,255,255,.25); flex:none; order:-1; }
+    .row .k { order:0; }
+    .dot.ok { background:var(--live); } .dot.bad { background:#f87171; }
+    .keys { display:grid; grid-template-columns:auto 1fr; gap:6px 8px; font-size:11px; color:var(--mut); align-items:center; padding:4px 6px 2px; }
+    kbd { font:10.5px ui-monospace,Consolas,monospace; border:1px solid var(--bd); border-radius:5px; padding:1px 5px; color:var(--tx); background:var(--sec); white-space:nowrap; }
+    #content { flex:1; padding:28px 40px; overflow-y:auto; -webkit-user-select:text; user-select:text; }
+    #inner { max-width:52rem; margin:0 auto; }
+    #head { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:6px; }
+    h1 { font-size:24px; font-weight:600; letter-spacing:-.02em; margin:0; }
+    .sub { color:var(--mut); font-size:13px; margin-top:4px; }
+    button.primary { border:0; border-radius:8px; background:var(--accent); color:#0c2a45; font:inherit; font-size:13.5px; font-weight:600;
+      padding:9px 16px; cursor:pointer; white-space:nowrap; }
+    button.primary:hover { filter:brightness(1.08); }
+    button.primary.live { background:#ef4444; color:#fff; }
+    #content h2 { font-size:12px; font-weight:500; margin:28px 0 10px; color:var(--mut); }
+    .sess, .ev { position:relative; display:flex; align-items:center; gap:12px; padding:10px 12px 10px 20px; border-radius:8px; margin-bottom:2px; }
+    .sess { cursor:pointer; }
+    .sess:hover, .ev:hover { background:var(--hov); }
+    .ev::before { content:''; position:absolute; left:6px; top:8px; bottom:8px; width:3px; border-radius:3px; background:var(--accent); }
+    .sess .t { flex:1; min-width:0; } .sess .t div:first-child { font-size:15px; font-weight:500; letter-spacing:-.01em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .sess .t div:last-child { font-size:12px; color:var(--mut); margin-top:3px; }
+    .sess .x { border:0; background:none; color:var(--mut); font-size:14px; cursor:pointer; border-radius:6px; padding:2px 8px; opacity:0; }
+    .sess:hover .x { opacity:1; } .sess .x:hover { color:#f87171; background:var(--sec); }
+    .empty { color:var(--mut); font-size:13px; padding:28px 0; text-align:center; }
+    .back { border:0; background:none; color:var(--mut); font:inherit; font-size:13px; cursor:pointer; padding:0; margin-bottom:4px; }
+    .back:hover { color:var(--tx); }
+    .msg { max-width:80%; margin-bottom:8px; padding:9px 12px; border-radius:12px; font-size:13.5px; line-height:1.5; background:var(--card); border:1px solid var(--bd); }
+    .msg.you { margin-left:auto; background:rgba(74,163,238,.16); border-color:rgba(74,163,238,.25); }
+    .msg small { display:block; color:var(--mut); font-size:11px; margin-bottom:2px; }
+    .hidden { display:none !important; }
+    .ev .w { width:120px; flex:none; color:var(--mut); font-size:12px; font-weight:500; } .ev .n { flex:1; min-width:0; font-size:15px; font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .ev a { color:var(--accent); font-size:12.5px; font-weight:500; cursor:pointer; padding:4px 10px; border-radius:6px; border:1px solid var(--bd); }
+    .ev a:hover { background:var(--sec); }
+  </style>
+</head>
+<body>
+<div id="wrap">
+  <div id="bar"><b>GlassMind</b><button id="min" title="Minimize">–</button><button id="close" title="Close">✕</button></div>
+  <div id="main">
+    <div id="side">
+      <div class="brand">GlassMind</div>
+      <button class="nav act"><i>⌂</i>Home</button>
+      <button class="nav" id="overlay"><i>▭</i>Show the overlay</button>
+      <button class="nav" id="settings"><i>⚙</i>Settings</button>
+      <div class="grow"></div>
+      <div class="card">
+        <div class="row"><span class="k">AI</span><span class="dot" id="d-ai"></span><span class="v" id="v-ai">…</span></div>
+        <div class="row"><span class="k">Speech</span><span class="dot" id="d-stt"></span><span class="v" id="v-stt">…</span></div>
+        <div class="row"><span class="k">Gateway</span><span class="dot" id="d-gw"></span><span class="v" id="v-gw">…</span></div>
+      </div>
+      <div class="keys">
+        <kbd>Ctrl ↵</kbd><span>Assist</span>
+        <kbd>Ctrl ⇧ ↵</kbd><span>What to say</span>
+        <kbd>Ctrl H</kbd><span>Solve code</span>
+        <kbd>Ctrl ⇧ H</kbd><span>Home</span>
+        <kbd>Ctrl ⇧ X</kbd><span>Quit</span>
+      </div>
+    </div>
+    <div id="content"><div id="inner">
+      <div id="head"><div><h1 id="greet">Welcome</h1><div class="sub">Your real-time copilot.</div></div><button class="primary" id="toggle">Start listening</button></div>
+      <div id="cal-view" class="hidden"><h2>Upcoming meetings</h2><div id="cal"></div></div>
+      <div id="list-view"><h2>Past sessions</h2><div id="list"></div></div>
+      <div id="detail-view" class="hidden"><button class="back" id="back">← All sessions</button><div id="detail"></div></div>
+    </div></div>
+  </div>
+</div>
+<script src="home.js"></script>
+</body>
+</html>

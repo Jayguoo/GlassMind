@@ -12,6 +12,7 @@ const { AdaptiveVAD, AudioRingBuffer } = require('./src/vad');
 const { buildInterviewContext, detectCategory } = require('./src/interview-context');
 const { createWatcher } = require('./src/watcher');
 const { createInsights } = require('./src/insights');
+const sessions = require('./src/sessions');
 const { ensureWhisper, stopWhisper, startWatchdog } = require('./src/whisper-launcher');
 
 let win = null;
@@ -37,6 +38,15 @@ const transcript = []; // { channel, text, ts } — capped at MAX_TRANSCRIPT_TUR
 const MAX_TRANSCRIPT_TURNS = 200; // ~30–40 minutes of conversation at normal pace
 const RMS_GATE = 180;
 let flushTimer = null;
+let homeWin = null;
+let settingsWin = null;
+let sessionStart = 0;
+const sessionTurns = [];
+function saveSession() {
+  if (!sessionStart) return;
+  sessions.save({ startedAt: sessionStart, endedAt: Date.now(), turns: sessionTurns.splice(0) });
+  sessionStart = 0;
+}
 
 // Batch (local whisper) segmentation: a line is cut when the speaker pauses, not on
 // a fixed timer, and the words-so-far are shown while they keep talking.
@@ -78,6 +88,7 @@ const ringBuffers = {
 
 function pushTranscript(turn) {
   transcript.push(turn);
+  if (state.capturing) sessionTurns.push(turn);
   if (transcript.length > MAX_TRANSCRIPT_TURNS) transcript.splice(0, transcript.length - MAX_TRANSCRIPT_TURNS);
   insights.onTurn(turn);
 }
@@ -234,6 +245,48 @@ const insights = createInsights({
   getScreenSummary: () => ((store.getSettings().watch || {}).mode === 'constant' && state.capturing ? watcher.getSummary() : null),
   send
 });
+
+function openHome() {
+  if (homeWin && !homeWin.isDestroyed()) { homeWin.show(); homeWin.focus(); return; }
+  homeWin = new BrowserWindow({
+    width: 980, height: 640, minWidth: 760, minHeight: 480,
+    frame: false, backgroundColor: '#09090b', show: false,
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: false }
+  });
+  if (!process.env.CUE_NO_PROTECT && WIN_SUPPORTS_CONTENT_PROTECTION) homeWin.setContentProtection(true);
+  homeWin.loadFile(path.join(__dirname, 'renderer', 'home.html'));
+  homeWin.once('ready-to-show', () => homeWin.show());
+  homeWin.on('closed', () => { homeWin = null; });
+}
+
+function openSettingsWindow() {
+  if (settingsWin && !settingsWin.isDestroyed()) { settingsWin.show(); settingsWin.focus(); return; }
+  settingsWin = new BrowserWindow({
+    width: 620, height: 720, minWidth: 480, minHeight: 480,
+    frame: false, backgroundColor: '#09090b', show: false,
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: false }
+  });
+  if (!process.env.CUE_NO_PROTECT && WIN_SUPPORTS_CONTENT_PROTECTION) settingsWin.setContentProtection(true);
+  settingsWin.loadFile(path.join(__dirname, 'renderer', 'index.html'), { hash: 'settings' });
+  settingsWin.once('ready-to-show', () => settingsWin.show());
+  settingsWin.on('closed', () => { settingsWin = null; send('settings-reload', {}); });
+}
+
+async function probe(url) {
+  try { const r = await fetch(url, { signal: AbortSignal.timeout(1500) }); return r.status < 500; } catch { return false; }
+}
+
+async function homeStatus() {
+  const s = store.getSettings();
+  const llm = createLLM(s);
+  const origin = (u) => String(u || '').replace(/\/v1\/?$/, '').replace(/\/inference\/?$/, '').replace(/\/$/, '');
+  const sttUrl = s.sttBaseUrl ? origin(s.sttBaseUrl) : '';
+  const stt = sttUrl
+    ? { up: await probe(sttUrl + '/'), label: 'local whisper' }
+    : { up: !!(s.apiKeys.deepgram || s.apiKeys.openai || s.apiKeys.gemini), label: (s.apiKeys.deepgram ? 'Deepgram' : s.apiKeys.openai ? 'OpenAI' : s.apiKeys.gemini ? 'Gemini' : 'not set up') };
+  const gateway = s.provider === 'router' ? { up: await probe(origin(s.routerBaseUrl || 'http://127.0.0.1:20128/v1') + '/api/health') } : null;
+  return { capturing: state.capturing, ai: { ready: llm.ready && (!gateway || gateway.up), provider: llm.provider, model: llm.model }, stt, gateway };
+}
 
 // -------- window --------
 function createWindow() {
@@ -414,7 +467,7 @@ function handleSttError(err, settings) {
   const noAccess = err.status === 403 || err.status === 401 || err.code === 'model_not_found';
   sttDisabled = true; // stop hammering the API every few seconds
   if (err.provider === 'local') {
-    send('status', { message: 'Local transcription server unreachable at ' + (settings.sttBaseUrl || '(unset)') + ' — start it (start-whisper.bat) and reopen. cue will not fall back to a cloud provider while a local server is configured.' });
+    send('status', { message: 'Local transcription server unreachable at ' + (settings.sttBaseUrl || '(unset)') + ' — start it (start-whisper.bat) and reopen. GlassMind will not fall back to a cloud provider while a local server is configured.' });
   } else if (noAccess) {
     send('status', { message: 'Transcription off: your ' + err.provider + ' key has no access to a speech-to-text model (403). Screen + LeetCode still work. To enable listening: give the key Whisper/transcription access, or add a Gemini key in Settings and reopen.' });
   } else {
@@ -545,6 +598,7 @@ function routeAudio(channel, pcmBuffer) {
 function setCapturing(active) {
   state.capturing = active;
   if (active) {
+    if (!sessionStart) { sessionStart = Date.now(); sessionTurns.length = 0; }
     sttDisabled = false; // reset on re-enable
     // If whisper was closed since launch, bring it back; clear the error state once it's up.
     ensureWhisper(store.getSettings()).then((r) => {
@@ -560,6 +614,7 @@ function setCapturing(active) {
     watcher.start();
     if ((store.getSettings().insights || {}).enabled) openBubble('insights');
   } else {
+    saveSession();
     watcher.stop();
     stopFlushLoop();
     stopStreamingSTT();
@@ -598,7 +653,7 @@ async function runFeature(mode, userText) {
     let imageDataUrl = null;
     if (def.needsScreen && (!screenSummary || watchCfg.attachScreenshot)) {
       try { imageDataUrl = await captureScreenshot(); }
-      catch (e) { send('status', { message: 'Screen capture needs permission — grant screen/audio access to cue in your system settings.' }); }
+      catch (e) { send('status', { message: 'Screen capture needs permission — grant screen/audio access to GlassMind in your system settings.' }); }
     }
 
     // Snapshot the transcript as late as possible (after the screenshot) so the
@@ -606,7 +661,9 @@ async function runFeature(mode, userText) {
     const convo = liveTranscript();
     const settingsForPrompt = store.getSettings();
     const contextBlock = buildInterviewContext(settingsForPrompt, mode, convo);
-    const system = def.buildSystem ? def.buildSystem(contextBlock) : (def.system || '');
+    let system = def.buildSystem ? def.buildSystem(contextBlock) : (def.system || '');
+    const outLang = settingsForPrompt.outputLanguage || 'English';
+    if (outLang !== 'English') system += `\n\nThe user chose ${outLang} as the output language. Write your entire answer in ${outLang}, overriding any earlier instruction about language.`;
     let built = def.build({ transcript: convo, transcriptBudget: transcriptBudget(settings.provider), userText: userText || '' });
     if (screenSummary && screenSummary.text) {
       const ago = Math.round((Date.now() - screenSummary.ts) / 1000);
@@ -628,7 +685,15 @@ async function runFeature(mode, userText) {
 
 // -------- IPC --------
 ipcMain.handle('settings:get', () => store.getSettings());
-ipcMain.handle('settings:set', (_e, patch) => { sttDisabled = false; return store.setSettings(patch); });
+ipcMain.handle('settings:set', (_e, patch) => {
+  sttDisabled = false;
+  const r = store.setSettings(patch);
+  if (patch && patch.keybinds) registerShortcuts();
+  if (patch && patch.openAtLogin !== undefined) app.setLoginItemSettings({ openAtLogin: !!patch.openAtLogin });
+  return r;
+});
+ipcMain.on('settings:open', () => openSettingsWindow());
+ipcMain.on('keybinds:pause', (_e, on) => { if (on) globalShortcut.unregisterAll(); else registerShortcuts(); });
 // Installed Ollama models for the Settings picker (the renderer's CSP blocks fetch).
 ipcMain.handle('ollama:models', async (_e, baseUrl) => {
   const root = String(baseUrl || 'http://localhost:11434/v1').replace(/\/v1\/?$/, '').replace(/\/$/, '');
@@ -656,6 +721,29 @@ ipcMain.handle('transcript:clear', () => {
   insights.reset();
   send('transcript:cleared', {});
   return { ok: true };
+});
+ipcMain.handle('home:status', homeStatus);
+const google = require('./src/google');
+ipcMain.handle('google:status', () => google.status());
+ipcMain.handle('google:connect', async (_e, id, secret) => {
+  try { store.setSettings({ googleClientId: String(id || '').trim(), googleClientSecret: String(secret || '').trim() }); return { ok: true, ...(await google.connect(String(id || '').trim(), String(secret || '').trim())) }; }
+  catch (e) { return { ok: false, error: e.message }; }
+});
+ipcMain.handle('google:disconnect', () => { google.disconnect(); return true; });
+ipcMain.handle('google:events', async () => {
+  const s = store.getSettings();
+  try { return { ok: true, events: await google.events(s.googleClientId, s.googleClientSecret) }; }
+  catch (e) { return { ok: false, error: e.message }; }
+});
+ipcMain.handle('sessions:list', () => sessions.list());
+ipcMain.handle('sessions:get', (_e, id) => sessions.get(String(id)));
+ipcMain.handle('sessions:delete', (_e, id) => { sessions.remove(String(id)); return true; });
+ipcMain.on('home:action', (e, action) => {
+  if (!homeWin || e.sender !== homeWin.webContents) return;
+  if (action === 'minimize') homeWin.minimize();
+  else if (action === 'close') homeWin.close();
+  else if (action === 'overlay') { if (win && !win.isDestroyed()) win.showInactive(); }
+  else if (action === 'settings') openSettingsWindow();
 });
 ipcMain.handle('transcript:get', () => transcript.slice());
 ipcMain.handle('insights:get', () => insights.getHistory());
@@ -707,11 +795,41 @@ ipcMain.on('open-pane', (_e, url) => { shell.openExternal(url).catch(() => {}); 
 ipcMain.on('log', (_e, msg) => console.log('[renderer]', msg));
 
 // -------- shortcuts --------
+function toggleVisibility() {
+  if (!win || win.isDestroyed()) return;
+  if (!store.getSettings().hideAllOnToggle) { send('toggle-panel', {}); return; }
+  const show = !win.isVisible();
+  for (const w of [win, homeWin, ...Object.values(bubbles).map((b) => b.win)]) {
+    if (w && !w.isDestroyed()) { if (show) w.showInactive(); else w.hide(); }
+  }
+}
+function nudge(dx, dy) {
+  if (!win || win.isDestroyed()) return;
+  const [x, y] = win.getPosition();
+  win.setPosition(x + dx * 60, y + dy * 60);
+  store.setSettings({ windowX: x + dx * 60, windowY: y + dy * 60 });
+}
+const SHORTCUT_ACTIONS = {
+  toggleVisibility,
+  ask: () => runFeature('assist', ''),
+  say: () => runFeature('say', ''),
+  leetcode: () => runFeature('leetcode', ''),
+  clear: () => send('clear-all', {}),
+  // executeJavaScript(…, true) = user gesture, which getDisplayMedia (system audio) needs.
+  toggleSession: () => { if (win && !win.isDestroyed()) win.webContents.executeJavaScript("(document.getElementById('stop-btn')||{click(){}}).click()", true).catch(() => {}); },
+  moveUp: () => nudge(0, -1), moveDown: () => nudge(0, 1), moveLeft: () => nudge(-1, 0), moveRight: () => nudge(1, 0),
+  scrollUp: () => send('scroll-panel', -1), scrollDown: () => send('scroll-panel', 1),
+  home: openHome,
+  quit: () => app.quit()
+};
 function registerShortcuts() {
-  globalShortcut.register('CommandOrControl+Return', () => runFeature('assist', ''));
-  globalShortcut.register('CommandOrControl+Shift+Return', () => runFeature('say', ''));
-  globalShortcut.register('CommandOrControl+H', () => runFeature('leetcode', ''));
-  globalShortcut.register('CommandOrControl+Shift+X', () => app.quit());
+  globalShortcut.unregisterAll();
+  const kb = store.getSettings().keybinds || {};
+  for (const [id, fn] of Object.entries(SHORTCUT_ACTIONS)) {
+    if (!kb[id]) continue;
+    try { if (!globalShortcut.register(kb[id], fn)) console.log('[cue] shortcut unavailable:', id, kb[id]); }
+    catch (e) { console.log('[cue] bad shortcut:', id, kb[id]); }
+  }
 }
 
 // -------- lifecycle --------
@@ -740,6 +858,7 @@ app.whenReady().then(() => {
   }, { useSystemPicker: false });
 
   createWindow();
+  openHome();
   registerShortcuts();
 
   // Bring up local whisper now so transcription works the instant listening starts.
@@ -755,5 +874,5 @@ app.whenReady().then(() => {
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
 
-app.on('will-quit', () => { globalShortcut.unregisterAll(); stopWhisper(); });
+app.on('will-quit', () => { saveSession(); globalShortcut.unregisterAll(); stopWhisper(); });
 app.on('window-all-closed', () => app.quit());

@@ -1,9 +1,9 @@
 {
-  "name": "cue",
+  "name": "glassmind",
   "version": "0.2.2",
-  "description": "Open-source cross-platform invisible AI overlay — three separate inputs (screen, mic, system audio) into an LLM. A Cluely-style copilot for meetings and coding problems.",
+  "description": "Open-source cross-platform invisible AI overlay — three separate inputs (screen, mic, system audio) into an LLM. A GlassMind copilot for meetings and coding problems.",
   "license": "GPL-3.0-or-later",
-  "author": "cue",
+  "author": "GlassMind",
   "main": "main.js",
   "engines": {
     "node": ">=22.12.0"

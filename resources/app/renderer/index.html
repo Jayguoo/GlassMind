@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:;" />
-  <title>cue</title>
+  <title>GlassMind</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -14,14 +14,12 @@
         <span class="drag-dots" aria-hidden="true"></span>
         <span class="drag-label">Drag</span>
       </div>
-      <button class="tb-logo" id="logo-btn" title="cue"></button>
       <div class="tb-divider"></div>
       <button class="tb-hide" id="hide-btn"><span class="chev"></span><span>Hide</span></button>
       <div class="tb-divider"></div>
       <button class="tb-stop" id="stop-btn" title="Start / stop listening"></button>
       <div class="tb-divider"></div>
       <button id="smart-toggle" class="smart-pill"><span class="ic"></span><span>Smart</span></button>
-      <button id="more-btn" class="more-btn" title="Settings"></button>
     </div>
 
     <!-- Main assistant panel -->
@@ -82,15 +80,53 @@
 
       <!-- Tab bar -->
       <div class="s-tabs">
-        <button class="s-tab on" data-tab="keys">🔑 Keys</button>
+        <button class="s-tab on" data-tab="general">⚙️ General</button>
+        <button class="s-tab" data-tab="keybinds">⌨️ Keybinds</button>
+        <button class="s-tab" data-tab="keys">🔑 Keys</button>
         <button class="s-tab" data-tab="roles">🧠 AI Roles</button>
         <button class="s-tab" data-tab="profile">📄 Profile</button>
         <button class="s-tab" data-tab="prep">🎯 Interview Prep</button>
         <button class="s-tab" data-tab="qa">💬 Q&amp;A</button>
       </div>
 
+      <div class="s-body s-tab-pane" data-pane="general">
+        <label class="s-check"><input id="open-at-login" type="checkbox" /> Open GlassMind when you log in</label>
+        <label class="s-check"><input id="hide-all" type="checkbox" /> Hide everything (widget, transcript, home) when hiding GlassMind</label>
+
+        <label class="s-label">Audio <span class="s-hint">microphone used when listening</span></label>
+        <div class="s-field"><span>Microphone</span><select id="mic-device"><option value="">System default</option></select></div>
+        <div class="s-field"><span></span><button id="mic-test" class="s-close" type="button">Test microphone</button></div>
+        <div class="s-meter hidden" id="mic-meter"><div id="mic-meter-bar"></div></div>
+
+        <label class="s-label">Google Calendar <span class="s-hint">shows your upcoming meetings in Home · read-only</span></label>
+        <div class="s-status" id="g-status">Not connected</div>
+        <div class="s-field"><span>Client ID</span><input id="g-id" type="text" placeholder="xxxx.apps.googleusercontent.com" autocomplete="off" /></div>
+        <div class="s-field"><span>Secret</span><input id="g-secret" type="password" placeholder="GOCSPX-…" autocomplete="off" /></div>
+        <div class="s-field"><span></span><button id="g-btn" class="s-close" type="button">Connect Google</button></div>
+        <div class="s-hint">One-time setup: Google Cloud Console → enable <b>Google Calendar API</b> → Credentials → OAuth client ID → type <b>Desktop app</b>. Paste its ID and secret here.</div>
+
+        <label class="s-label">Language</label>
+        <div class="s-field"><span>Transcription</span><select id="stt-language">
+          <option value="auto">Auto-detect</option><option value="en">English</option><option value="es">Spanish</option>
+          <option value="fr">French</option><option value="de">German</option><option value="pt">Portuguese</option>
+          <option value="it">Italian</option><option value="nl">Dutch</option><option value="hi">Hindi</option>
+          <option value="ja">Japanese</option><option value="ko">Korean</option><option value="zh">Chinese</option>
+        </select></div>
+        <div class="s-field"><span>Answers in</span><select id="output-language">
+          <option>English</option><option>Spanish</option><option>French</option><option>German</option>
+          <option>Portuguese</option><option>Italian</option><option>Dutch</option><option>Hindi</option>
+          <option>Japanese</option><option>Korean</option><option>Chinese</option>
+        </select></div>
+      </div>
+
+      <div class="s-body s-tab-pane hidden" data-pane="keybinds">
+        <label class="s-label">Keybinds <span class="s-hint">click one, press the new shortcut · Esc cancels · Backspace clears</span></label>
+        <div id="keybind-list"></div>
+        <div class="s-field"><span></span><button id="keybind-reset" class="s-close" type="button">Reset to defaults</button></div>
+      </div>
+
       <!-- Tab: Keys -->
-      <div class="s-body s-tab-pane" data-pane="keys">
+      <div class="s-body s-tab-pane hidden" data-pane="keys">
         <label class="s-label">Provider</label>
         <div id="provider-seg">
           <div class="s-sublabel">API key <span class="s-hint">paste a key below</span></div>
@@ -104,8 +140,10 @@
             <button data-provider="ollama">Ollama</button>
             <button data-provider="claude">Claude (your account)</button>
             <button data-provider="codex">ChatGPT (your account)</button>
+            <button data-provider="router">9router</button>
           </div>
         </div>
+        <div class="s-hint" id="router-hint">9router uses its local gateway (<code>http://127.0.0.1:20128/v1</code>) — Claude, Codex and Gemini through accounts you signed in to there. Models: <code>cc/claude-sonnet-5</code> / <code>cx/gpt-5.6-sol</code> / <code>SmartRouter</code>. Key only if 9router requires one.</div>
         <div class="s-hint" id="claude-hint">Claude (your account) uses your signed-in <code>claude</code> CLI — no API key. Install Claude Code and run <code>claude</code> once to sign in. Models: <code>haiku</code> / <code>sonnet</code> / <code>opus</code>.</div>
         <div class="s-hint" id="codex-hint">ChatGPT (your account) uses your signed-in <code>codex</code> CLI — no API key. Install with <code>npm i -g @openai/codex</code> and run <code>codex login</code>. Models: <code>gpt-5.6-luna</code> / <code>gpt-5.6-sol</code> / <code>gpt-6-astra</code>.</div>
 
@@ -114,6 +152,8 @@
         <div class="s-field"><span>Anthropic</span><input id="key-anthropic" type="password" placeholder="sk-ant-..." autocomplete="off" /></div>
         <div class="s-field"><span>Gemini</span><input id="key-gemini" type="password" placeholder="AIza..." autocomplete="off" /></div>
         <div class="s-field"><span>Deepgram</span><input id="key-deepgram" type="password" placeholder="dg-..." autocomplete="off" /></div>
+        <div class="s-field"><span>9router</span><input id="key-router" type="password" placeholder="sk-... (optional)" autocomplete="off" /></div>
+        <div class="s-field"><span>9router URL</span><input id="router-base-url" type="text" placeholder="http://127.0.0.1:20128/v1" autocomplete="off" /></div>
 
         <label class="s-label">Ollama <span class="s-hint">no key needed · run <code>ollama serve</code> · <code>:cloud</code> models need <code>ollama signin</code></span></label>
         <div class="s-field"><span>Base URL</span><input id="ollama-base-url" type="text" placeholder="http://localhost:11434/v1" autocomplete="off" /></div>
@@ -121,7 +161,7 @@
         <label class="s-label">Local speech-to-text <span class="s-hint">set this and audio never leaves the machine — no key, no cloud fallback</span></label>
         <div class="s-field"><span>Server URL</span><input id="stt-base-url" type="text" placeholder="http://127.0.0.1:8178/inference" autocomplete="off" /></div>
         <div class="s-field"><span>Model</span><input id="stt-model" type="text" placeholder="optional — whisper.cpp ignores this" autocomplete="off" /></div>
-        <div class="s-field"><span>Start script</span><input id="stt-start-script" type="text" placeholder="auto: ..\whisper-server\start-whisper.bat — starts with cue" autocomplete="off" /></div>
+        <div class="s-field"><span>Start script</span><input id="stt-start-script" type="text" placeholder="auto: ..\whisper-server\start-whisper.bat — starts with GlassMind" autocomplete="off" /></div>
 
         <label class="s-label">Models <span class="s-hint">fast = Smart off · smart = Smart on</span></label>
         <div class="s-field"><span>Fast</span><select id="model-fast-select"></select></div>
@@ -154,6 +194,7 @@
           <option value="ollama">Ollama (local, free)</option>
           <option value="claude">Claude (your account)</option>
           <option value="codex">ChatGPT (your account)</option>
+          <option value="router">9router</option>
           <option value="openai">OpenAI (API key)</option>
           <option value="anthropic">Anthropic (API key)</option>
           <option value="gemini">Gemini (API key)</option>
@@ -170,6 +211,7 @@
           <option value="ollama">Ollama (local, free)</option>
           <option value="claude">Claude (your account)</option>
           <option value="codex">ChatGPT (your account)</option>
+          <option value="router">9router</option>
           <option value="openai">OpenAI (API key)</option>
           <option value="anthropic">Anthropic (API key)</option>
           <option value="gemini">Gemini (API key)</option>
@@ -182,11 +224,11 @@
 
       <!-- Tab: Profile -->
       <div class="s-body s-tab-pane hidden" data-pane="profile">
-        <label class="s-label">Your resume <span class="s-hint">paste full resume — cue parses it into sections</span></label>
-        <textarea id="resume-text" rows="7" spellcheck="false" placeholder="Paste your full resume here. cue will extract Name, Summary, Experience, Skills, Projects, and Education automatically."></textarea>
+        <label class="s-label">Your resume <span class="s-hint">paste full resume — GlassMind parses it into sections</span></label>
+        <textarea id="resume-text" rows="7" spellcheck="false" placeholder="Paste your full resume here. GlassMind will extract Name, Summary, Experience, Skills, Projects, and Education automatically."></textarea>
 
         <label class="s-label">Target job description <span class="s-hint">optional — every answer gets tailored to this role</span></label>
-        <textarea id="job-description" rows="5" spellcheck="false" placeholder="Paste the job description for the role you're interviewing for. cue will highlight your most relevant experience."></textarea>
+        <textarea id="job-description" rows="5" spellcheck="false" placeholder="Paste the job description for the role you're interviewing for. GlassMind will highlight your most relevant experience."></textarea>
       </div>
 
       <!-- Tab: Interview Prep -->
@@ -209,7 +251,7 @@
         <label class="s-label">Salary target <span class="s-hint">used when asked about compensation</span></label>
         <input id="salary-target" type="text" placeholder="e.g. $150k–$180k base + equity, open to discuss total comp" autocomplete="off" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.14);background:rgba(0,0,0,0.25);color:#fff;font-size:13px;font-family:inherit;outline:none;" />
 
-        <label class="s-label" style="margin-top:14px;">Questions to ask the interviewer <span class="s-hint">cue will suggest these at the end</span></label>
+        <label class="s-label" style="margin-top:14px;">Questions to ask the interviewer <span class="s-hint">GlassMind will suggest these at the end</span></label>
         <textarea id="questions-to-ask" rows="6" spellcheck="false" placeholder="e.g.&#10;- What does success look like in the first 90 days?&#10;- How does the team handle technical debt?&#10;- What's the biggest challenge the team is facing right now?&#10;- How does feedback and mentorship work here?"></textarea>
       </div>
 

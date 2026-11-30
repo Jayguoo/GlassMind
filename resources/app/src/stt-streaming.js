@@ -15,6 +15,7 @@ class OpenAIRealtimeSTT {
   constructor(apiKey, options = {}) {
     this.apiKey = apiKey;
     this.model = options.model || 'gpt-realtime-whisper';
+    this.language = options.language === undefined ? 'en' : options.language;
     this.ws = null;
     this.connected = false;
     this.reconnecting = false;
@@ -59,7 +60,7 @@ class OpenAIRealtimeSTT {
                 format: { type: 'audio/pcm', rate: 24000 },
                 transcription: {
                   model: this.model,
-                  language: 'en'
+                  ...(this.language ? { language: this.language } : {})
                 }
               }
             }
@@ -219,6 +220,7 @@ class DeepgramStreamingSTT {
   constructor(apiKey, options = {}) {
     this.apiKey = apiKey;
     this.model = options.model || 'nova-3';
+    this.language = options.language === undefined ? 'en' : options.language;
     this.ws = null;
     this.connected = false;
     this.onTranscript = options.onTranscript || (() => {});
@@ -238,7 +240,7 @@ class DeepgramStreamingSTT {
       const WebSocket = require('ws');
       const params = new URLSearchParams({
         model: this.model,
-        language: 'en',
+        language: this.language || 'multi',
         smart_format: 'true',
         interim_results: 'true',
         utterance_end_ms: '1000',
@@ -373,12 +375,14 @@ const { transcribeGemini: transcribeBatchGemini } = require('./stt');
 
 function createStreamingSTT(settings, channel, callbacks) {
   const keys = settings.apiKeys || {};
+  const lang = settings.sttLanguage === 'auto' ? '' : (settings.sttLanguage || 'en');
   const { onTranscript, onInterim, onError, onStatusChange } = callbacks;
 
   // Priority 1: Deepgram (purpose-built for streaming STT, lowest latency)
   if (keys.deepgram) {
     const stt = new DeepgramStreamingSTT(keys.deepgram, {
       model: 'nova-3',
+      language: lang,
       onTranscript: (text) => onTranscript(channel, text),
       onInterim: (text) => onInterim(channel, text),
       onError,
@@ -391,6 +395,7 @@ function createStreamingSTT(settings, channel, callbacks) {
   if (keys.openai) {
     const stt = new OpenAIRealtimeSTT(keys.openai, {
       model: 'gpt-realtime-whisper', // only this model gives true streaming deltas
+      language: lang,
       onTranscript: (text) => onTranscript(channel, text),
       onInterim: (text) => onInterim(channel, text),
       onError,

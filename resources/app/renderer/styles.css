@@ -277,12 +277,12 @@ button:focus { outline: none; }
   background: var(--fill-1);
   border: 1px solid rgba(255,255,255,0.10);
   border-radius: var(--r-16);
-  padding: 12px 14px;
-  display: flex; flex-direction: column; gap: 10px;
+  padding: 10px 12px 10px 14px;
+  display: flex; flex-direction: row; align-items: flex-end; gap: 10px;
   transition: border-color 140ms ease, box-shadow 140ms ease;
 }
 #composer.focused { border-color: var(--bd-strong); box-shadow: 0 0 0 3px rgba(60,131,245,0.15); }
-#input-area { position: relative; min-height: 18px; }
+#input-area { position: relative; min-height: 18px; flex: 1; min-width: 0; align-self: center; }
 #placeholder {
   position: absolute; inset: 0; pointer-events: none;
   color: var(--tx-mut); font-size: 12.5px; line-height: 18px;
@@ -355,7 +355,7 @@ button:focus { outline: none; }
 .s-close { border: none; background: var(--accent); color: #fff; font-weight: 600; font-size: 13px; padding: 6px 14px; border-radius: var(--r-pill); cursor: pointer; }
 
 /* Tab bar */
-.s-tabs { display: flex; gap: 4px; margin-bottom: 12px; flex-shrink: 0; }
+.s-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 12px; flex-shrink: 0; }
 .s-tab {
   flex: 1; padding: 7px 4px; border-radius: var(--r-8);
   border: 1px solid rgba(255,255,255,0.10); background: rgba(255,255,255,0.03);
@@ -518,3 +518,18 @@ button:focus { outline: none; }
   .ai-caret { animation: none !important; }
   #live-dot { animation: none !important; }
 }
+
+.s-meter { height: 6px; border-radius: 3px; background: rgba(255,255,255,0.1); overflow: hidden; }
+.s-meter.hidden { display: none; }
+#mic-meter-bar { height: 100%; width: 0; background: var(--live); transition: width 60ms linear; }
+.kb-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 0; color: var(--tx-2); font-size: 12.5px; }
+.kb-key { min-width: 150px; padding: 6px 10px; text-align: center; border-radius: var(--r-8); border: 1px solid rgba(255,255,255,0.14); background: rgba(0,0,0,0.25); color: #fff; font-family: var(--mono); font-size: 12px; cursor: pointer; }
+.kb-key.rec { border-color: var(--accent); color: #7FB0F9; }
+
+body.standalone { background: #09090b; }
+body.standalone #app { display: none; }
+body.standalone #settings-scrim { position: static; display: block; height: 100%; }
+body.standalone #settings { width: 100%; height: 100%; max-height: none; border-radius: 0; border: 0; box-shadow: none; background: #09090b; -webkit-backdrop-filter: none; backdrop-filter: none; padding-top: 12px; }
+body.standalone .s-head { -webkit-app-region: drag; }
+body.standalone .s-close { -webkit-app-region: no-drag; }
+body.standalone #settings { overflow: hidden; }
